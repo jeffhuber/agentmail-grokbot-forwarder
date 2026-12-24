@@ -16,6 +16,13 @@ const cases = [
   ["not-an-email", ""],
   ["", ""],
   [null, ""],
+  ['"<you@example.com>" <attacker@example.org>', ""],
+  ["<you@example.com> <attacker@example.org>", ""],
+  ["attacker@example.org (<you@example.com>)", ""],
+  ['"you@example.com"@example.org', ""],
+  ["you@example.com, attacker@example.org", ""],
+  ["Group: you@example.com;", ""],
+  ["you@example.com <attacker@example.org>", ""],
 ];
 
 let failed = 0;
@@ -44,6 +51,16 @@ const allowlistCases = [
     got: isAllowlisted(extractEmail("Operator <you@example.com>"), allow),
     expected: true,
   },
+  ...[
+    '"<you@example.com>" <attacker@example.org>',
+    "<you@example.com> <attacker@example.org>",
+    "attacker@example.org (<you@example.com>)",
+    '"you@example.com"@example.org',
+  ].map((from) => ({
+    name: "reject spoof " + from,
+    got: isAllowlisted(extractEmail(from), allow),
+    expected: false,
+  })),
   {
     name: "reject other",
     got: isAllowlisted("other@example.com", allow),

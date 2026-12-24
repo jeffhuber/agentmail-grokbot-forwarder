@@ -1,10 +1,12 @@
 const { Webhook } = require("svix");
 const { waitUntil } = require("@vercel/functions");
+const emailAddresses = require("email-addresses");
 
 const RATE_LIMIT_MAX = 30;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const DEDUPE_TTL_MS = 120_000;
 const MAX_BODY_SIZE_BYTES = 2_097_152; // 2 MB
+const SIMPLE_ADDRESS_RE = /^[^\s@<>"(),;:\\[\]]+@[^\s@<>"(),;:\\[\]]+$/;
 
 /** @type {Map<string, number[]>} */
 const forwardBuckets = new Map();
@@ -170,22 +172,30 @@ function readRawBody(req, expectedLength) {
 }
 
 /**
- * Extract bare email from AgentMail `message.from`.
- * Accepts: "user@example.com", "Name <user@example.com>", "\"Name\" <user@example.com>".
+ * Extract the single mailbox address from AgentMail `message.from` using an
+ * RFC 5322 parser. Fails closed (returns "") when the header is malformed or
+ * ambiguous: not exactly one mailbox, a group, a quoted/odd local part, or any
+ * extra "@" (e.g. an address hidden in the display name or a comment).
  * Returns lowercase email or "".
  */
 function extractEmail(from) {
   if (from == null) return "";
   const s = String(from).trim();
   if (!s) return "";
-  const angle = /<([^<>@\s]+@[^<>@\s]+)>/.exec(s);
-  if (angle) return angle[1].trim().toLowerCase();
-  // Bare address (optionally with display name without angle brackets — rare)
-  const bare = /^([^\s<>]+@[^\s<>]+)$/.exec(s);
-  if (bare) return bare[1].toLowerCase();
-  // Fallback: first email-shaped token
-  const token = /([^\s<>,"]+@[^\s<>,"]+)/.exec(s);
-  return token ? token[1].toLowerCase() : "";
+  if (s.split("@").length !== 2) return "";
+  let parsed;
+  try {
+    parsed = emailAddresses.parseAddressList({ input: s, rfc6532: true });
+  } catch (_) {
+    return "";
+  }
+  if (!Array.isArray(parsed) || parsed.length !== 1) return "";
+  const mailbox = parsed[0];
+  if (!mailbox || mailbox.type !== "mailbox") return "";
+  if (mailbox.name && /[@<>"]/.test(mailbox.name)) return "";
+  const address = String(mailbox.address || "");
+  if (!SIMPLE_ADDRESS_RE.test(address)) return "";
+  return address.toLowerCase();
 }
 
 /**
