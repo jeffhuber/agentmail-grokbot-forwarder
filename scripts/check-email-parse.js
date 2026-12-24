@@ -22,6 +22,8 @@ const cases = [
   ['"you@example.com"@example.org', ""],
   ["you@example.com, attacker@example.org", ""],
   ["Group: you@example.com;", ""],
+  ['"you"@example.com', ""],
+  ['Operator <"you"@example.com>', ""],
   ["you@example.com <attacker@example.org>", ""],
 ];
 

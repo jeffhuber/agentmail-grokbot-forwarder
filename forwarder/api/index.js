@@ -193,6 +193,8 @@ function extractEmail(from) {
   const mailbox = parsed[0];
   if (!mailbox || mailbox.type !== "mailbox") return "";
   if (mailbox.name && /[@<>"]/.test(mailbox.name)) return "";
+  const localTokens = mailbox.parts && mailbox.parts.local && mailbox.parts.local.tokens;
+  if (typeof localTokens !== "string" || /["\\]/.test(localTokens)) return "";
   const address = String(mailbox.address || "");
   if (!SIMPLE_ADDRESS_RE.test(address)) return "";
   return address.toLowerCase();
