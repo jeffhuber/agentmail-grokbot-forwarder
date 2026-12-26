@@ -84,7 +84,7 @@ const authCases = [
   ["dmarc pass other domain", { authentication_results: { dmarc: "pass", dmarc_domain: "example.org" } }, false],
   ["dmarc fail", { authentication_results: { dmarc: "fail", dmarc_domain: "example.com" } }, false],
   ["dkim pass aligned", { authentication_results: { dkim: "pass", dkim_domain: "Example.COM." } }, true],
-  ["dkim pass subdomain", { authentication_results: { dkim: "pass", dkim_domain: "mail.example.com" } }, true],
+  ["dkim pass subdomain signer", { authentication_results: { dkim: "pass", dkim_domain: "mail.example.com" } }, false],
   ["dkim pass unaligned", { authentication_results: { dkim: "pass", dkim_domain: "example.org" } }, false],
   ["dkim pass suffix trick", { authentication_results: { dkim: "pass", dkim_domain: "badexample.com" } }, false],
   ["dkim pass no domain", { authentication_results: { dkim: "pass" } }, false],
