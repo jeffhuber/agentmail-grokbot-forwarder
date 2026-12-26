@@ -88,6 +88,8 @@ const authCases = [
   ["dkim pass unaligned", { authentication_results: { dkim: "pass", dkim_domain: "example.org" } }, false],
   ["dkim pass suffix trick", { authentication_results: { dkim: "pass", dkim_domain: "badexample.com" } }, false],
   ["dkim pass no domain", { authentication_results: { dkim: "pass" } }, false],
+  ["dkim aligned but dmarc fail", { authentication_results: { dmarc: "fail", dmarc_domain: "example.com", dkim: "pass", dkim_domain: "mail.example.com" } }, false],
+  ["dkim aligned, dmarc none", { authentication_results: { dmarc: "none", dmarc_domain: "example.com", dkim: "pass", dkim_domain: "example.com" } }, true],
   ["spf pass only", { authentication_results: { spf: "pass", spf_domain: "example.com" } }, false],
   ["unauthenticated label", { labels: ["unauthenticated"], authentication_results: { dmarc: "pass", dmarc_domain: "example.com" } }, false],
 ];

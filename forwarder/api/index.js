@@ -226,8 +226,8 @@ function domainsAligned(a, b) {
 
 /**
  * Require AgentMail's per-message verdicts to authenticate the From domain:
- * DMARC pass for exactly the sender domain, or DKIM pass with a signing domain
- * aligned to it. Missing/empty `authentication_results` or a spam/blocked/
+ * DMARC pass for exactly the sender domain, or (only when DMARC is absent or
+ * `none`) DKIM pass with a signing domain aligned to it. Missing/empty `authentication_results` or a spam/blocked/
  * unauthenticated label fails closed. `Authentication-Results` headers are
  * never trusted (AgentMail strips them; a sender could forge one).
  */
@@ -242,6 +242,8 @@ function isSenderAuthenticated(msg, senderEmail) {
   const senderDomain = senderEmail.split("@")[1];
   const norm = (d) => String(d || "").trim().toLowerCase().replace(/\.$/, "");
   if (ar.dmarc === "pass" && norm(ar.dmarc_domain) === senderDomain) return true;
+  // DKIM fallback only when the domain has no DMARC verdict to honor (e.g. adkim=s).
+  if (ar.dmarc != null && ar.dmarc !== "none") return false;
   if (ar.dkim === "pass" && domainsAligned(norm(ar.dkim_domain), senderDomain)) {
     return true;
   }
