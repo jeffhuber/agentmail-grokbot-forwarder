@@ -49,7 +49,7 @@ The forwarder is an authentication and authorization hop, **not a data filter or
 This forwarder implements multiple security layers:
 
 - **Webhook signature verification** (Svix/Standard Webhooks) with fail-closed behavior
-- **Sender authentication** (DMARC pass or aligned DKIM pass required, fail closed)
+- **Sender authentication** (DMARC pass, or same-domain DKIM pass when DMARC is absent, fail closed)
 - **Email allowlist** with deny-all default when empty (see threat model above)
 - **Dedupe** (in-memory, per-isolate; primary replay protection via Svix timestamp window)
 - **Rate limiting** per sender (in-memory, per-isolate)
