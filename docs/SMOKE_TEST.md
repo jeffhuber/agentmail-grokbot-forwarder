@@ -150,6 +150,7 @@ Look for:
 - Verify `CURSOR_WEBHOOK_URL` and `CURSOR_WEBHOOK_KEY` are correct
 - Check Vercel logs for `"evt": "webhook_forward", "ok": false"` or `upstreamStatus` != 200
 - Verify the email sender is in `ALLOWLIST`
+- Check for `"reason": "sender_unauthenticated"` skips: the sender's domain must pass DMARC (or same-domain DKIM when it has no DMARC record) in AgentMail `authentication_results`
 - Verify `event_type === "message.received"`
 
 ### Agent replies multiple times to same email

@@ -220,6 +220,30 @@ function isAllowlisted(email, allowlist) {
 }
 
 /**
+ * Require AgentMail's per-message verdicts to authenticate the From domain:
+ * DMARC pass for exactly the sender domain, or (only when DMARC is absent or
+ * `none`) DKIM pass signed by exactly the sender domain. Missing/empty `authentication_results` or a spam/blocked/
+ * unauthenticated label fails closed. `Authentication-Results` headers are
+ * never trusted (AgentMail strips them; a sender could forge one).
+ */
+function isSenderAuthenticated(msg, senderEmail) {
+  if (!msg || !senderEmail) return false;
+  const labels = Array.isArray(msg.labels) ? msg.labels.map(String) : [];
+  if (labels.some((l) => ["unauthenticated", "spam", "blocked"].includes(l))) {
+    return false;
+  }
+  const ar = msg.authentication_results;
+  if (!ar || typeof ar !== "object") return false;
+  const senderDomain = senderEmail.split("@")[1];
+  const norm = (d) => String(d || "").trim().toLowerCase().replace(/\.$/, "");
+  if (ar.dmarc === "pass" && norm(ar.dmarc_domain) === senderDomain) return true;
+  // DKIM fallback only when the domain has no DMARC verdict to honor (e.g. adkim=s).
+  if (ar.dmarc != null && ar.dmarc !== "none") return false;
+  if (ar.dkim === "pass" && norm(ar.dkim_domain) === senderDomain) return true;
+  return false;
+}
+
+/**
  * Svix / Standard Webhooks verify via official `svix` package (fail closed when secret is set).
  * AgentMail/Svix: svix-id, svix-timestamp, svix-signature
  * Also accept Standard Webhooks / alias names: webhook-*, Webhook-*, x-webhook-*
@@ -611,6 +635,25 @@ async function handler(req, res) {
     return;
   }
 
+  // From is forgeable; require AgentMail's SPF/DKIM/DMARC verdicts to vouch for it.
+  if (!isSenderAuthenticated(msg, senderEmail)) {
+    console.info(
+      JSON.stringify({
+        evt: "webhook_skip",
+        reason: "sender_unauthenticated",
+        eventType,
+        hasAuthResults: Boolean(msg.authentication_results),
+      })
+    );
+    json(res, 200, {
+      ok: true,
+      skipped: true,
+      reason: "sender_unauthenticated",
+      eventType,
+    });
+    return;
+  }
+
   // Validate Cursor env BEFORE dedupe recording (misconfig must not mark seen)
   if (!cursorUrl || !cursorKey) {
     json(res, 500, { error: "missing_cursor_env" });
@@ -702,6 +745,7 @@ async function handler(req, res) {
 handler.extractEmail = extractEmail;
 handler.parseAllowlist = parseAllowlist;
 handler.isAllowlisted = isAllowlisted;
+handler.isSenderAuthenticated = isSenderAuthenticated;
 handler.verifyWebhookSignature = verifyWebhookSignature;
 
 // Disable Vercel/Next body parsing so we always HMAC the true raw bytes.

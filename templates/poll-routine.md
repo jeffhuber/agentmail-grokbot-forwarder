@@ -74,7 +74,7 @@ Right:  fetch message → send → confirm → THEN bump last-seen
 
 ## F. Allowlist enforcement (same as webhook)
 
-Only reply to messages from allowlisted email addresses. Non-allowlisted senders are ignored.
+Only reply to messages from allowlisted email addresses. Non-allowlisted senders are ignored. The webhook forwarder additionally requires AgentMail `authentication_results` to show DMARC pass (or same-domain DKIM pass when DMARC is absent); apply the same check when polling, and skip messages labeled `unauthenticated`, `spam` or `blocked`.
 
 **Example allowlist**: `operator@example.com,you@example.com`
 
