@@ -23,7 +23,7 @@ The forwarder **ACKs AgentMail immediately** (`async: true`) and forwards to Cur
 
 2. **Event filter** — only exact `event_type === "message.received"` (not spam/blocked/sent/…).
 
-3. **Email allowlist** — `ALLOWLIST` comma-separated emails; parses `Name <user@example.com>`; case-insensitive. **Empty allowlist = deny-all**.
+3. **Email allowlist** — `ALLOWLIST` comma-separated emails; parses `Name <user@example.com>`; case-insensitive. **Empty allowlist = deny-all**. Senders must also pass DMARC or aligned DKIM per AgentMail `authentication_results` (fail closed).
 
 4. **Dedupe** — `svix-id` then `event_id` (in-memory TTL ~2 min).
 
@@ -106,7 +106,7 @@ This is one of several Grok Bot communication channels:
 This forwarder implements multiple security layers:
 
 - ✅ Webhook signature verification (Svix/Standard Webhooks) with fail-closed behavior
-- ✅ Email allowlist with deny-all default (filters on AgentMail `From` header; see [SECURITY.md](SECURITY.md) for trust model)
+- ✅ Email allowlist with deny-all default, gated on DMARC/aligned-DKIM pass (see [SECURITY.md](SECURITY.md) for trust model)
 - ✅ In-memory dedupe (per-isolate; primary replay protection via Svix timestamp window)
 - ✅ Per-sender rate limiting (per-isolate)
 - ✅ Request body size limits

@@ -6,7 +6,7 @@
  */
 const path = require("node:path");
 const handler = require(path.join(__dirname, "..", "forwarder", "api", "index.js"));
-const { extractEmail, parseAllowlist, isAllowlisted } = handler;
+const { extractEmail, parseAllowlist, isAllowlisted, isSenderAuthenticated } = handler;
 
 const cases = [
   ["you@example.com", "you@example.com"],
@@ -71,6 +71,28 @@ const allowlistCases = [
 ];
 
 for (const { name, got, expected } of allowlistCases) {
+  const ok = got === expected;
+  if (!ok) failed += 1;
+  console.log(JSON.stringify({ name, expected, got, ok }));
+}
+
+const SENDER = "you@example.com";
+const authCases = [
+  ["missing authentication_results", {}, false],
+  ["empty authentication_results", { authentication_results: {} }, false],
+  ["dmarc pass", { authentication_results: { dmarc: "pass", dmarc_domain: "example.com" } }, true],
+  ["dmarc pass other domain", { authentication_results: { dmarc: "pass", dmarc_domain: "example.org" } }, false],
+  ["dmarc fail", { authentication_results: { dmarc: "fail", dmarc_domain: "example.com" } }, false],
+  ["dkim pass aligned", { authentication_results: { dkim: "pass", dkim_domain: "Example.COM." } }, true],
+  ["dkim pass subdomain", { authentication_results: { dkim: "pass", dkim_domain: "mail.example.com" } }, true],
+  ["dkim pass unaligned", { authentication_results: { dkim: "pass", dkim_domain: "example.org" } }, false],
+  ["dkim pass suffix trick", { authentication_results: { dkim: "pass", dkim_domain: "badexample.com" } }, false],
+  ["dkim pass no domain", { authentication_results: { dkim: "pass" } }, false],
+  ["spf pass only", { authentication_results: { spf: "pass", spf_domain: "example.com" } }, false],
+  ["unauthenticated label", { labels: ["unauthenticated"], authentication_results: { dmarc: "pass", dmarc_domain: "example.com" } }, false],
+];
+for (const [name, msg, expected] of authCases) {
+  const got = isSenderAuthenticated(msg, SENDER);
   const ok = got === expected;
   if (!ok) failed += 1;
   console.log(JSON.stringify({ name, expected, got, ok }));

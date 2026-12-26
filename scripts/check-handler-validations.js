@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Handler-level security validation tests.
- * Tests: oversized body (Content-Length + stream), inbox mismatch, missing Cursor env, unsigned.
+ * Tests: oversized body (Content-Length + stream), inbox mismatch, missing Cursor env, unsigned,
+ * forged sender without passing SPF/DKIM/DMARC verdicts.
  * Run: node scripts/check-handler-validations.js
  */
 
@@ -267,6 +268,7 @@ async function test4_missingCursorEnv() {
         from: "test@example.com",
         subject: "Test",
         text: "Test",
+        authentication_results: { dmarc: "pass", dmarc_domain: "example.com" },
       },
     });
     
@@ -339,6 +341,51 @@ async function test5_unsigned() {
   }
 }
 
+async function test6_forgedSender() {
+  console.log("Test 6: Allowlisted From without passing DMARC/aligned DKIM (signed webhook)");
+  const cases = [
+    ["missing authentication_results", undefined],
+    ["dmarc fail", { dmarc: "fail", dmarc_domain: "example.com", spf: "pass", spf_domain: "example.com" }],
+    ["dkim pass unaligned", { dkim: "pass", dkim_domain: "example.org" }],
+  ];
+  let allOk = true;
+  try {
+    delete process.env.AGENTMAIL_INBOX_ID;
+    process.env.CURSOR_WEBHOOK_URL = "https://example.cursor.sh/webhook";
+    process.env.CURSOR_WEBHOOK_KEY = "test_key";
+    process.env.AGENTMAIL_WEBHOOK_SECRET = "whsec_dGVzdDEyMzQ1Njc4OTBhYmNkZWY=";
+    process.env.REQUIRE_AGENTMAIL_SIGNATURE = "1";
+    process.env.ALLOWLIST = "test@example.com";
+    const handler = require("../forwarder/api/index.js");
+    for (const [name, authResults] of cases) {
+      const message = { from: "Test <test@example.com>", labels: ["received"], subject: "Test", text: "Test" };
+      if (authResults) message.authentication_results = authResults;
+      const payload = JSON.stringify({ event_type: "message.received", message });
+      const req = createMockRequest({
+        rawBody: payload,
+        svixId: "msg_forged_" + name.replace(/\W+/g, "_"),
+        secret: process.env.AGENTMAIL_WEBHOOK_SECRET,
+      });
+      const res = createMockResponse();
+      await handler(req, res);
+      const body = res.getBody();
+      if (res.statusCode === 200 && body.skipped && body.reason === "sender_unauthenticated") {
+        console.log(`  ✓ ${name}`);
+      } else {
+        allOk = false;
+        console.log(`  ✗ ${name}: got ${res.statusCode}, body:`, body);
+      }
+    }
+  } catch (err) {
+    console.log(`✗ FAIL: ${err.message}\n`);
+    return false;
+  } finally {
+    delete require.cache[require.resolve("../forwarder/api/index.js")];
+  }
+  console.log(allOk ? "✓ PASS: Skips unauthenticated senders\n" : "✗ FAIL\n");
+  return allOk;
+}
+
 async function runTests() {
   console.log("Running handler validation tests...\n");
   
@@ -349,6 +396,7 @@ async function runTests() {
     await test3_wrongInbox(),
     await test4_missingCursorEnv(),
     await test5_unsigned(),
+    await test6_forgedSender(),
   ];
   
   const passed = results.filter(Boolean).length;
